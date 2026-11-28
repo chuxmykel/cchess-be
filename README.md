@@ -76,6 +76,9 @@ npm run seed:run        # optional: bot_1-bot_5 (password "password") for ../cch
 npm run start:dev       # http://localhost:3000, API docs at /docs
 ```
 
+The server never runs migrations itself: run `npm run migration:run` again
+whenever a pull brings new ones. It warns on boot when some are pending.
+
 ## Commands
 
 ```bash
@@ -101,7 +104,9 @@ A single file: `npx vitest run src/games/clock.spec.ts`, or
 functions, and services are tested against stand-ins for their repositories,
 so it runs anywhere with nothing set up. `npm run test:e2e` covers everything
 that needs Postgres: full HTTP and Socket.IO flows (`test/*.e2e-spec.ts`) and
-services on a real database (`test/integration/`). It runs against
+services on a real database (`test/integration/`). It migrates the test
+database first, from `dist/`, so run `npm run build` after adding a migration.
+It runs against
 `cchess_be_test`, which each test app boot truncates first, so never point
 `TEST_DB_NAME` at your dev database.
 

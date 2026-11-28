@@ -95,10 +95,13 @@ Migrations are written with `queryRunner`'s schema methods (`createTable`,
 constraints and indexes, and move data with `queryRunner.manager`'s query
 builder - not raw SQL through `queryRunner.query`.
 
-The app boots with `migrationsRun: true`, so a running `nest start --watch`
-applies a file the moment it lands in `src/database/migrations/`. Check drift
-with `migration:generate -- <path> --dryrun`, never by generating a throwaway
-migration there.
+The app never runs migrations itself (`migrationsRun: false`): a deploy runs
+them before it starts, dev runs `npm run migration:run`, and the e2e suite's
+global setup (`vitest.global-setup.e2e.ts`) runs them on the test database,
+from `dist/` - so build first. Booting on a database with some pending only
+warns (`src/database/pending-migrations.ts`). Check drift with
+`migration:generate -- <path> --dryrun`, never by generating a throwaway
+migration.
 
 The explorer's lichess client (`LichessExplorerClient`) and the mailer
 (`ResendMailer`) are the only code that reaches outside the server. Tests never reach lichess:

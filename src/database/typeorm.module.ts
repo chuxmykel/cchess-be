@@ -1,5 +1,6 @@
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { DataSource, type DataSourceOptions } from 'typeorm';
 
 import { EmailToken } from '../auth/entities/email-token.entity.js';
 import { RefreshToken } from '../auth/entities/refresh-token.entity.js';
@@ -33,6 +34,7 @@ import { UserBadge } from '../badges/entities/user-badge.entity.js';
 import { Report } from '../reports/entities/report.entity.js';
 import { Rating } from '../users/entities/rating.entity.js';
 import { User } from '../users/entities/user.entity.js';
+import { warnOfPendingMigrations } from './pending-migrations.js';
 
 // The 'pg' driver's own unconfigured default pool size - the ceiling each
 // worker's pool is scaled down from, never up past.
@@ -94,8 +96,10 @@ export const typeOrmModule = TypeOrmModule.forRootAsync({
     // Schema is managed by real migrations (src/database/migrations),
     // not synchronize - see CLAUDE.md for the migration workflow.
     synchronize: false,
+    // Never run on boot, once per worker and tied to every restart: a deploy
+    // runs them first. Listed only for warnOfPendingMigrations.
     migrations: ['dist/database/migrations/*.js'],
-    migrationsRun: true,
+    migrationsRun: false,
     // Each cluster worker is a separate process with its own pool - the
     // 'pg' driver's unconfigured default (10) multiplied by worker count
     // can blow past Postgres's max_connections well before any of this
@@ -120,4 +124,11 @@ export const typeOrmModule = TypeOrmModule.forRootAsync({
           }
         : {}),
   }),
+  // As Nest would make it, then checked before any provider queries it.
+  dataSourceFactory: async (options?: DataSourceOptions) => {
+    if (!options) throw new Error('No database options given');
+    const dataSource = await new DataSource(options).initialize();
+    await warnOfPendingMigrations(dataSource);
+    return dataSource;
+  },
 });
