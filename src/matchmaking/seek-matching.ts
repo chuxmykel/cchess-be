@@ -33,6 +33,14 @@ export interface SeekCriteria extends TimeControl {
   isBot?: boolean;
 }
 
+/** A rated game's colors are always random, so nobody builds a rating
+ * playing only white. */
+export function isColorAllowed(rated: boolean, color: SeekColor): boolean {
+  return !rated || color === 'random';
+}
+
+export const RATED_COLOR_MESSAGE = "A rated game's colors are random";
+
 function isValidDelta(delta: unknown): boolean {
   if (delta === null || delta === undefined) return true;
   return (

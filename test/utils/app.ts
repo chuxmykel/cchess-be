@@ -1,6 +1,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { vi } from 'vitest';
 
 import { AppModule } from '../../src/app.module.js';
 import { truncateAllTables } from './db.js';
@@ -84,4 +85,17 @@ export async function makeFriends(
     .post(`/friends/requests/${sent.body.id}/accept`)
     .set('Authorization', `Bearer ${addressee.accessToken}`)
     .expect(201);
+}
+
+/** Runs `accept` - accepting a challenge sent for random colors, a rated
+ * one's only kind - with the coin landing on the challenger as white. */
+export async function challengerAsWhite<T>(
+  accept: () => PromiseLike<T>,
+): Promise<T> {
+  const coin = vi.spyOn(Math, 'random').mockReturnValue(0);
+  try {
+    return await accept();
+  } finally {
+    coin.mockRestore();
+  }
 }
