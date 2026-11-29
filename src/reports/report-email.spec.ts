@@ -25,6 +25,14 @@ describe('reportEmail', () => {
     expect(text).toContain('/internal/reports/r1/resolve');
   });
 
+  it("acts with the api image's own Node, as it has no curl", () => {
+    const { text } = reportEmail(report, 'ana', 'bob');
+    expect(text).not.toContain('curl');
+    expect(text).toContain(
+      `docker compose exec api node -e "fetch('http://127.0.0.1:3000/internal/game-chat/m1', { method: 'DELETE' }).then((r) => console.log(r.status))"`,
+    );
+  });
+
   it('leaves out what a report of a player alone has none of', () => {
     const { text } = reportEmail(
       {
