@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { io } from 'socket.io-client';
 import { DataSource } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createListeningTestApp,
@@ -513,12 +513,16 @@ describe('Realtime gateway (e2e)', () => {
       const before = Date.now();
       blackSocket.emit('game:chatRead', { gameId });
       // Read back once the mark has landed.
-      let readAt: string | null = null;
-      for (let tries = 0; tries < 20 && !readAt; tries += 1) {
-        readAt = (await historyFor(blackSocket)).readAt;
-      }
+      const readAt = await vi.waitFor(
+        async () => {
+          const mark = (await historyFor(blackSocket)).readAt;
+          expect(mark).not.toBeNull();
+          return mark!;
+        },
+        { timeout: 3000, interval: 50 },
+      );
 
-      expect(new Date(readAt!).getTime()).toBeGreaterThanOrEqual(before - 1000);
+      expect(new Date(readAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
       // Only black has read it.
       expect((await historyFor(whiteSocket)).readAt).toBeNull();
 
