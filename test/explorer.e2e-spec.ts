@@ -86,11 +86,11 @@ describe('Opening explorer (e2e)', () => {
   ) {
     await as(white)
       .post('/daily-seeks')
-      .send({ days: 1, color: 'white' })
+      .send({ days: 1, rated: false, color: 'white' })
       .expect(201);
     const matched = await as(black)
       .post('/daily-seeks')
-      .send({ days: 1 })
+      .send({ days: 1, rated: false })
       .expect(201);
     const gameId = matched.body.game.id;
     for (const [index, [from, to]] of moves.entries()) {

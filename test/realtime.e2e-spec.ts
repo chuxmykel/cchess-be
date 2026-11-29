@@ -36,6 +36,7 @@ describe('Realtime gateway (e2e)', () => {
         initialSeconds: 300,
         incrementSeconds: 0,
         color: 'white',
+        rated: false,
       })
       .expect(201);
     const accepted = await request(app.getHttpServer())
@@ -84,6 +85,7 @@ describe('Realtime gateway (e2e)', () => {
         initialSeconds: 300,
         incrementSeconds: 0,
         color: 'white',
+        rated: false,
       })
       .expect(201);
     const accepted = await request(app.getHttpServer())
@@ -167,6 +169,7 @@ describe('Realtime gateway (e2e)', () => {
         initialSeconds: 300,
         incrementSeconds: 0,
         color: 'white',
+        rated: false,
       })
       .expect(201);
     const accepted = await request(app.getHttpServer())
@@ -264,6 +267,7 @@ describe('Realtime gateway (e2e)', () => {
         initialSeconds: 300,
         incrementSeconds: 0,
         color: 'white',
+        rated: false,
       })
       .expect(201);
     const accepted = await request(app.getHttpServer())

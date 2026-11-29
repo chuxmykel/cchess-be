@@ -122,9 +122,9 @@ describe('DailySeeksService', () => {
   it('starts a daily game with a seek already waiting, which it takes', async () => {
     const alice = await makeUser('alice');
     const bob = await makeUser('bob');
-    await ctx.dailySeeks.seek(alice, { days: 3, color: 'black' });
+    await ctx.dailySeeks.seek(alice, { days: 3, rated: false, color: 'black' });
 
-    const result = await ctx.dailySeeks.seek(bob, { days: 3 });
+    const result = await ctx.dailySeeks.seek(bob, { days: 3, rated: false });
 
     expect(result.status).toBe('matched');
     if (result.status !== 'matched') return;
