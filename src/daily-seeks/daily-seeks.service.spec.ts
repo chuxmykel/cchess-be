@@ -122,10 +122,10 @@ describe('DailySeeksService', () => {
 
     it('starts a daily game with a seek already waiting, which it takes', async () => {
       const { service, seeks, gamesService } = setup({
-        waiting: [waitingSeek({ color: 'black' })],
+        waiting: [waitingSeek({ rated: false, color: 'black' })],
       });
 
-      const result = await service.seek(alice, { days: 3 });
+      const result = await service.seek(alice, { days: 3, rated: false });
 
       expect(result).toEqual({
         status: 'matched',
@@ -139,7 +139,7 @@ describe('DailySeeksService', () => {
         expect.objectContaining({ id: 'alice' }),
         expect.objectContaining({ id: 'bob' }),
         { initialSeconds: THREE_DAYS_SECONDS, incrementSeconds: 0 },
-        true,
+        false,
       );
       expect(seeks.softDelete).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'seek-bob' }),
@@ -149,10 +149,14 @@ describe('DailySeeksService', () => {
 
     it('gives each seeker the color it asked for', async () => {
       const { service } = setup({
-        waiting: [waitingSeek({ color: 'white' })],
+        waiting: [waitingSeek({ rated: false, color: 'white' })],
       });
 
-      const result = await service.seek(alice, { days: 3, color: 'black' });
+      const result = await service.seek(alice, {
+        days: 3,
+        rated: false,
+        color: 'black',
+      });
 
       expect(result.status === 'matched' && result.game).toMatchObject({
         whiteId: 'bob',
@@ -160,12 +164,36 @@ describe('DailySeeksService', () => {
       });
     });
 
-    it('passes over a seek wanting the same color', async () => {
-      const { service } = setup({
-        waiting: [waitingSeek({ color: 'white' })],
+    it('refuses a chosen color in a rated game, whose colors are random', async () => {
+      const { service, seeks } = setup();
+
+      await expect(
+        service.seek(alice, { days: 3, color: 'white' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(seeks.save).not.toHaveBeenCalled();
+    });
+
+    it('lets a guest choose, whose games are always casual', async () => {
+      const { service } = setup();
+
+      const result = await service.seek(makeUser('guest', true), {
+        days: 3,
+        color: 'white',
       });
 
-      const result = await service.seek(alice, { days: 3, color: 'white' });
+      expect(result.status).toBe('queued');
+    });
+
+    it('passes over a seek wanting the same color', async () => {
+      const { service } = setup({
+        waiting: [waitingSeek({ rated: false, color: 'white' })],
+      });
+
+      const result = await service.seek(alice, {
+        days: 3,
+        rated: false,
+        color: 'white',
+      });
 
       expect(result.status).toBe('queued');
     });
@@ -173,13 +201,17 @@ describe('DailySeeksService', () => {
     it('passes over a seek whose player has no room for another daily game', async () => {
       const { service, seeks } = setup({
         waiting: [
-          waitingSeek({ userId: 'bob' }),
-          waitingSeek({ userId: 'carol' }),
+          waitingSeek({ rated: false, userId: 'bob' }),
+          waitingSeek({ rated: false, userId: 'carol' }),
         ],
         noRoomFor: ['bob'],
       });
 
-      const result = await service.seek(alice, { days: 3, color: 'white' });
+      const result = await service.seek(alice, {
+        days: 3,
+        rated: false,
+        color: 'white',
+      });
 
       expect(result.status === 'matched' && result.game.blackId).toBe('carol');
       expect(seeks.softDelete).toHaveBeenCalledTimes(1);
@@ -188,8 +220,8 @@ describe('DailySeeksService', () => {
     it('moves on to the next best seek when another seeker claims one first', async () => {
       const { service, seeks } = setup({
         waiting: [
-          waitingSeek({ userId: 'bob' }),
-          waitingSeek({ userId: 'carol' }),
+          waitingSeek({ rated: false, userId: 'bob' }),
+          waitingSeek({ rated: false, userId: 'carol' }),
         ],
       });
       seeks.softDelete.mockResolvedValueOnce({
@@ -198,7 +230,11 @@ describe('DailySeeksService', () => {
         generatedMaps: [],
       });
 
-      const result = await service.seek(alice, { days: 3, color: 'white' });
+      const result = await service.seek(alice, {
+        days: 3,
+        rated: false,
+        color: 'white',
+      });
 
       expect(result.status === 'matched' && result.game.blackId).toBe('carol');
       expect(seeks.softDelete).toHaveBeenCalledTimes(2);

@@ -250,7 +250,7 @@ live between two users.
 
 Anyone can challenge any player, friend or not. `POST /challenges` takes
 `{ opponentUsername, initialSeconds, incrementSeconds, color?, rated? }` (rated
-unless `rated: false`), replaces any pending challenge to the same player,
+unless `rated: false`, and then only with a random color), replaces any pending challenge to the same player,
 and expires after `CHALLENGE_TTL_MS` (default 2 minutes; three days for a
 daily game; `expiresAt` in `ChallengeDto`). Expiry is pushed as `challenge:resolved` with status
 `expired`, and accepting an expired one fails.

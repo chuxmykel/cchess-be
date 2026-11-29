@@ -18,7 +18,9 @@ import { GamesService } from '../games/games.service.js';
 import {
   findBestOpponent,
   firstPlaysWhite,
+  isColorAllowed,
   isValidRatingRange,
+  RATED_COLOR_MESSAGE,
   type RatingRange,
   SEEK_COLORS,
   type SeekColor,
@@ -83,6 +85,10 @@ export class DailySeeksService {
     if (!SEEK_COLORS.includes(color)) {
       throw new BadRequestException('Invalid color');
     }
+    const rated = request.rated !== false && !user.isGuest;
+    if (!isColorAllowed(rated, color)) {
+      throw new BadRequestException(RATED_COLOR_MESSAGE);
+    }
     await this.gamesService.assertDailyRoom(user.id);
     if (
       (await this.seeks.count({ where: { userId: user.id } })) >=
@@ -97,7 +103,6 @@ export class DailySeeksService {
       initialSeconds: request.days * SECONDS_PER_DAY,
       incrementSeconds: 0,
     };
-    const rated = request.rated !== false && !user.isGuest;
     const rating = user.isGuest
       ? null
       : Math.round(
