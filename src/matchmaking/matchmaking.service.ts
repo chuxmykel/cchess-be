@@ -28,7 +28,9 @@ import type { User } from '../users/entities/user.entity.js';
 import {
   findBestOpponent,
   firstPlaysWhite,
+  isColorAllowed,
   isValidRatingRange,
+  RATED_COLOR_MESSAGE,
   type RatingRange,
   SEEK_COLORS,
   type SeekColor,
@@ -211,6 +213,11 @@ export class MatchmakingService {
     if (request.color && !SEEK_COLORS.includes(request.color)) {
       throw new BadRequestException('Invalid color');
     }
+    const color = request.color ?? 'random';
+    const rated = request.rated !== false && !user.isGuest;
+    if (!isColorAllowed(rated, color)) {
+      throw new BadRequestException(RATED_COLOR_MESSAGE);
+    }
     if (this.seeksByUser.has(user.id)) {
       throw new ConflictException(
         'Already in the matchmaking queue - cancel it first',
@@ -227,10 +234,10 @@ export class MatchmakingService {
       userId: user.id,
       user,
       ...tc,
-      rated: request.rated !== false && !user.isGuest,
+      rated,
       rating,
       ratingRange: request.ratingRange ?? null,
-      color: request.color ?? 'random',
+      color,
       avoidUserIds: await this.blocksService.blockedEitherWay(user.id),
       isBot: user.isBot,
       gameType,

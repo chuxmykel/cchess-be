@@ -55,7 +55,9 @@ Guests have no rating, so ranges don't apply to them.
 `color` - `white`, `black` or `random` (the default) - is the color to
 play: a seek pairs only with one that wants the other color or doesn't
 mind, and each player gets the color they asked for (a coin decides when
-neither minds), as challenges' `color` already does.
+neither minds), as challenges' `color` already does. A rated game's colors
+are always random: asking for one, in a seek, daily seek or challenge, is
+refused (400, or `matchmaking:error`). Guests, always casual, may ask.
 
 Nobody plays two live games at once. While you have one in progress,
 seeking (`matchmaking:error`, or 409 from `POST /matchmaking/seek`),

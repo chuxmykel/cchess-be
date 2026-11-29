@@ -4,6 +4,7 @@ import {
   canPair,
   findBestOpponent,
   firstPlaysWhite,
+  isColorAllowed,
   isValidRatingRange,
   type SeekCriteria,
 } from './seek-matching.js';
@@ -20,6 +21,20 @@ function makeSeek(overrides: Partial<SeekCriteria> = {}): SeekCriteria {
     ...overrides,
   };
 }
+
+describe('isColorAllowed', () => {
+  it('allows only random colors in a rated game', () => {
+    expect(isColorAllowed(true, 'random')).toBe(true);
+    expect(isColorAllowed(true, 'white')).toBe(false);
+    expect(isColorAllowed(true, 'black')).toBe(false);
+  });
+
+  it('allows any color in a casual game', () => {
+    expect(isColorAllowed(false, 'random')).toBe(true);
+    expect(isColorAllowed(false, 'white')).toBe(true);
+    expect(isColorAllowed(false, 'black')).toBe(true);
+  });
+});
 
 describe('canPair', () => {
   it('pairs two seeks for the same time control and rated choice', () => {

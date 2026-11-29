@@ -178,6 +178,7 @@ describe('Puzzles (e2e)', () => {
           initialSeconds: 300,
           incrementSeconds: 0,
           color: 'white',
+          rated: false,
         })
         .expect(201);
       const accepted = await as(bob)

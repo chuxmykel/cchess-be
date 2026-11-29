@@ -23,12 +23,12 @@ describe('Daily games (e2e)', () => {
     const queued = await request(server)
       .post('/daily-seeks')
       .set('Authorization', `Bearer ${ivan.accessToken}`)
-      .send({ days: 3, color: 'white' })
+      .send({ days: 3, rated: false, color: 'white' })
       .expect(201);
     expect(queued.body.status).toBe('queued');
     expect(queued.body.seek).toMatchObject({
       days: 3,
-      rated: true,
+      rated: false,
       ratingRange: null,
       color: 'white',
     });
@@ -44,7 +44,7 @@ describe('Daily games (e2e)', () => {
     const matched = await request(server)
       .post('/daily-seeks')
       .set('Authorization', `Bearer ${judy.accessToken}`)
-      .send({ days: 3 })
+      .send({ days: 3, rated: false })
       .expect(201);
     expect(matched.body.status).toBe('matched');
     expect(matched.body.game).toMatchObject({
@@ -80,12 +80,12 @@ describe('Daily games (e2e)', () => {
     await request(server)
       .post('/daily-seeks')
       .set('Authorization', `Bearer ${ivan.accessToken}`)
-      .send({ days: 2, color: 'white' })
+      .send({ days: 2, rated: false, color: 'white' })
       .expect(201);
     const matched = await request(server)
       .post('/daily-seeks')
       .set('Authorization', `Bearer ${judy.accessToken}`)
-      .send({ days: 2 })
+      .send({ days: 2, rated: false })
       .expect(201);
     const gameId = matched.body.game.id;
     await request(server)
@@ -197,12 +197,12 @@ describe('Daily games (e2e)', () => {
     await request(server)
       .post('/daily-seeks')
       .set('Authorization', `Bearer ${ivan.accessToken}`)
-      .send({ days: 3, color: 'white' })
+      .send({ days: 3, rated: false, color: 'white' })
       .expect(201);
     const matched = await request(server)
       .post('/daily-seeks')
       .set('Authorization', `Bearer ${judy.accessToken}`)
-      .send({ days: 3 })
+      .send({ days: 3, rated: false })
       .expect(201);
     const game = `/games/${matched.body.game.id}`;
     await request(server)
