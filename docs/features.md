@@ -376,7 +376,8 @@ it can be judged once the message is gone. At most 10 an hour per player.
 Each report is mailed to `SUPPORT_EMAIL`, with the commands to act on it.
 
 Acting on reports is done from the server itself (`LoopbackOnlyGuard`, as
-for maintenance - `docker compose exec api curl ...`):
+for maintenance - with `docker compose exec api node -e "fetch(...)"`, as
+the image has no curl; the mail has each command in full):
 
 - `GET /internal/reports?status=open|resolved`, and
   `POST /internal/reports/:id/resolve`.

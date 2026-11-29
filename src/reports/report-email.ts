@@ -1,5 +1,11 @@
 import type { Report } from './entities/report.entity.js';
 
+/** A command making a request only the server itself may, with the api
+ * container's own Node: its image has no curl. Prints the status. */
+function internalCommand(method: 'POST' | 'DELETE', path: string): string {
+  return `  docker compose exec api node -e "fetch('http://127.0.0.1:3000/internal/${path}', { method: '${method}' }).then((r) => console.log(r.status))"`;
+}
+
 /** The email a report sends to the support address: everything needed to
  * judge it, and how to act on it from the server. Pure, tested alone. */
 export function reportEmail(
@@ -16,12 +22,15 @@ export function reportEmail(
       : null,
     `Report ${report.id}, ${report.createdAt.toISOString()}.`,
     [
-      'To act, on the server (docker compose exec api ...):',
-      `  curl -X POST localhost:3000/internal/users/${reported}/suspend`,
+      'To act, on the server:',
+      internalCommand('POST', `users/${reported}/suspend`),
       report.messageId
-        ? `  curl -X DELETE localhost:3000/internal/${report.gameId ? 'game-chat' : 'direct-messages'}/${report.messageId}`
+        ? internalCommand(
+            'DELETE',
+            `${report.gameId ? 'game-chat' : 'direct-messages'}/${report.messageId}`,
+          )
         : null,
-      `  curl -X POST localhost:3000/internal/reports/${report.id}/resolve`,
+      internalCommand('POST', `reports/${report.id}/resolve`),
     ]
       .filter(Boolean)
       .join('\n'),
