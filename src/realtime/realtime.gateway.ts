@@ -253,19 +253,38 @@ export class RealtimeGateway
     }
   }
 
+  /** Nest awaits nothing here, so whatever fails is caught, and shutting
+   * down waits for what's under way. */
   async handleDisconnect(socket: Socket): Promise<void> {
     const data = socket.data as Partial<SocketData>;
     if (!data.user || this.shuttingDown) return;
 
     const userId = data.user.userId;
+    await this.inFlight.run(async () => {
+      try {
+        await this.handleUserDisconnect(userId, data.joinedGames);
+      } catch (error) {
+        this.logger.warn(
+          `disconnect of ${userId} failed: ${(error as Error).message}`,
+        );
+      }
+    });
+  }
+
+  private async handleUserDisconnect(
+    userId: string,
+    joinedGames: SocketData['joinedGames'] | undefined,
+  ): Promise<void> {
     if (await this.presenceService.isOnline(userId)) return;
+    // Shut down meanwhile: no forfeits to time, nor anyone to tell.
+    if (this.shuttingDown) return;
 
     this.matchmakingService.cancelSeek(userId);
 
     const graceMs = this.configService.get('game.disconnectGraceMs', {
       infer: true,
     });
-    for (const [gameId, { opponentId, daily }] of data.joinedGames ?? []) {
+    for (const [gameId, { opponentId, daily }] of joinedGames ?? []) {
       // A daily game's moves are days apart - its players come and go.
       if (!daily) this.scheduleAbandonmentForfeit(gameId, userId, graceMs);
       this.sendPresence(opponentId, gameId, userId, false);
