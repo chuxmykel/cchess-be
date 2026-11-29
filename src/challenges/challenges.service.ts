@@ -28,6 +28,11 @@ import {
   type UserBlockedEvent,
 } from '../blocks/blocks.service.js';
 import { DOMAIN_EVENTS } from '../common/events.js';
+import { isRatedPairing } from '../games/game-rules.js';
+import {
+  isColorAllowed,
+  RATED_COLOR_MESSAGE,
+} from '../matchmaking/seek-matching.js';
 import { Game } from '../games/entities/game.entity.js';
 import { GamesService } from '../games/games.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -103,6 +108,10 @@ export class ChallengesService implements OnModuleDestroy {
       await this.blocksService.isBlockedEitherWay(challenger.id, opponent.id)
     ) {
       throw new ForbiddenException("You can't challenge this player");
+    }
+    // As the game itself would be: a guest's is casual whatever's asked.
+    if (!isColorAllowed(isRatedPairing(rated, challenger, opponent), color)) {
+      throw new BadRequestException(RATED_COLOR_MESSAGE);
     }
     await this.gamesService.assertCanStart(challenger.id, tc);
 

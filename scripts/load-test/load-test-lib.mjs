@@ -33,6 +33,10 @@ export const SCRIPT = [
   ['e3', 'h6'], ['f7', 'f6'],
 ];
 
+// How long play may go without a single move or finished game, across every
+// game, before a run has failed.
+const PLAY_STALL_MS = 30_000;
+
 // .info/.error mirror the same prefix onto stdout/stderr respectively -
 // failure diagnostics (.error) stay on a separate stream from stdout's
 // results JSON, which a caller may pipe through something like `jq`.
@@ -211,6 +215,8 @@ function createTracker() {
     unexpectedDisconnectGameIds: new Set(),
     disconnectReasons: {},
     moveLatencies: [],
+    // When any game last moved on - see waitWhileProgressing.
+    lastProgressAt: Date.now(),
     gamesCreated: 0,
     gamesFinished: 0,
   };
@@ -246,13 +252,17 @@ function attachPlayers(sockets, log, tracker, t0, playerCount) {
       onGameOver: (state) => {
         tracker.finishedGameIds.add(state.id);
         tracker.gamesFinished += 1;
+        tracker.lastProgressAt = Date.now();
         if (tracker.gamesFinished === playerCount) gamesFinishedResolve();
       },
       onDisconnect: (reason, gameId) => {
         tracker.disconnectReasons[reason] = (tracker.disconnectReasons[reason] ?? 0) + 1;
         if (gameId && !tracker.finishedGameIds.has(gameId)) tracker.unexpectedDisconnectGameIds.add(gameId);
       },
-      onMoveLatency: (latencyMs) => tracker.moveLatencies.push({ atMs: Date.now() - t0, latencyMs }),
+      onMoveLatency: (latencyMs) => {
+        tracker.lastProgressAt = Date.now();
+        tracker.moveLatencies.push({ atMs: Date.now() - t0, latencyMs });
+      },
     });
   }
 
@@ -263,7 +273,10 @@ function attachPlayers(sockets, log, tracker, t0, playerCount) {
 // pool pairs them up two at a time.
 function seekMatchmaking(sockets, tcMinutes, tcIncrementSeconds) {
   for (const socket of sockets) {
-    socket.emit('matchmaking:seek', { minutes: tcMinutes, incrementSeconds: tcIncrementSeconds });
+    socket.emit('matchmaking:seek', {
+      initialSeconds: tcMinutes * 60,
+      incrementSeconds: tcIncrementSeconds,
+    });
   }
 }
 
@@ -277,6 +290,24 @@ function withTimeout(promise, ms, messageFn) {
       throw new Error(messageFn());
     }),
   ]);
+}
+
+/** Waits for `promise` for as long as games keep moving on, failing only once
+ * none has for `stallMs`. How long a whole run takes depends on the machine
+ * and the load, so a total would fail slow runs that were still going. */
+async function waitWhileProgressing(promise, tracker, stallMs, messageFn) {
+  tracker.lastProgressAt = Date.now();
+  let timer;
+  const stalled = new Promise((_, reject) => {
+    timer = setInterval(() => {
+      if (Date.now() - tracker.lastProgressAt > stallMs) reject(new Error(messageFn()));
+    }, 1000);
+  });
+  try {
+    return await Promise.race([promise, stalled]);
+  } finally {
+    clearInterval(timer);
+  }
 }
 
 function startHeartbeat(log, tracker, playerCount, intervalMs = 2000) {
@@ -363,12 +394,12 @@ export async function runSimulation({
     log.info(`all ${games} games matched in ${metrics.phases.allMatchedMs}ms`);
 
     const t4 = Date.now();
-    const playTimeoutMs = Math.max(20_000, games * 150);
     const heartbeat = startHeartbeat(log, tracker, playerCount);
-    await withTimeout(
+    await waitWhileProgressing(
       allFinished,
-      playTimeoutMs,
-      () => `game play timed out (${tracker.gamesFinished}/${playerCount} finished)`,
+      tracker,
+      PLAY_STALL_MS,
+      () => `game play stalled for ${PLAY_STALL_MS / 1000}s (${tracker.gamesFinished}/${playerCount} finished)`,
     ).finally(() => clearInterval(heartbeat));
     metrics.phases.allFinishedMs = Date.now() - t4;
     log.info(`all ${games} games played + resigned in ${metrics.phases.allFinishedMs}ms`);

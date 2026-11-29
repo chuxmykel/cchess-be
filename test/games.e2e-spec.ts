@@ -8,7 +8,12 @@ import {
   STARTING_RATING,
   STARTING_VOLATILITY,
 } from '../src/users/entities/rating.entity.js';
-import { createTestApp, makeFriends, registerUser } from './utils/app.js';
+import {
+  challengerAsWhite,
+  createTestApp,
+  makeFriends,
+  registerUser,
+} from './utils/app.js';
 
 const NEW_PLAYER = {
   rating: STARTING_RATING,
@@ -42,15 +47,16 @@ describe('Games via challenges (e2e)', () => {
         opponentUsername: judy.username,
         initialSeconds: 300,
         incrementSeconds: 0,
-        color: 'white',
       })
       .expect(201);
     expect(challenge.body.status).toBe('pending');
 
-    const accepted = await request(app.getHttpServer())
-      .post(`/challenges/${challenge.body.id}/accept`)
-      .set('Authorization', `Bearer ${judy.accessToken}`)
-      .expect(201);
+    const accepted = await challengerAsWhite(() =>
+      request(app.getHttpServer())
+        .post(`/challenges/${challenge.body.id}/accept`)
+        .set('Authorization', `Bearer ${judy.accessToken}`)
+        .expect(201),
+    );
     const gameId = accepted.body.id;
     expect(accepted.body.white.username).toBe(ivan.username);
     expect(accepted.body.black.username).toBe(judy.username);
@@ -129,6 +135,53 @@ describe('Games via challenges (e2e)', () => {
     expect(pgn.text).toContain('0-1');
   });
 
+  it('refuses a chosen color in a rated challenge or seek', async () => {
+    const ada = await registerUser(app, 'ada_rated');
+    const bea = await registerUser(app, 'bea_rated');
+    const timeControl = { initialSeconds: 300, incrementSeconds: 0 };
+    const post = (url: string, body: object) =>
+      request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', `Bearer ${ada.accessToken}`)
+        .send(body);
+    const challenge = { ...timeControl, opponentUsername: bea.username };
+
+    // Rated is the default, so leaving it out is refused too.
+    for (const color of ['white', 'black']) {
+      await post('/challenges', { ...challenge, color }).expect(400);
+      await post('/challenges', { ...challenge, color, rated: true }).expect(
+        400,
+      );
+      await post('/matchmaking/seek', { ...timeControl, color }).expect(400);
+      await post('/daily-seeks', { days: 3, color }).expect(400);
+    }
+
+    await post('/challenges', { ...challenge, color: 'random' }).expect(201);
+    await post('/challenges', {
+      ...challenge,
+      color: 'white',
+      rated: false,
+    }).expect(201);
+  });
+
+  it('lets a guest challenge with a color, the game being casual', async () => {
+    const guest = await request(app.getHttpServer())
+      .post('/auth/guest')
+      .expect(200);
+    const bea = await registerUser(app, 'bea_guest');
+
+    await request(app.getHttpServer())
+      .post('/challenges')
+      .set('Authorization', `Bearer ${guest.body.accessToken}`)
+      .send({
+        opponentUsername: bea.username,
+        initialSeconds: 300,
+        incrementSeconds: 0,
+        color: 'white',
+      })
+      .expect(201);
+  });
+
   it('pairs seeks only when their colors fit, giving each its color', async () => {
     const ada = await registerUser(app, 'ada_games');
     const bea = await registerUser(app, 'bea_games');
@@ -137,7 +190,12 @@ describe('Games via challenges (e2e)', () => {
       request(app.getHttpServer())
         .post('/matchmaking/seek')
         .set('Authorization', `Bearer ${token}`)
-        .send({ initialSeconds: 120, incrementSeconds: 1, color })
+        .send({
+          initialSeconds: 120,
+          incrementSeconds: 1,
+          rated: false,
+          color,
+        })
         .expect(201);
 
     expect((await seek(ada.accessToken, 'white')).body.status).toBe('queued');

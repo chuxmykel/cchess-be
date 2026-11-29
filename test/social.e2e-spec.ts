@@ -4,6 +4,7 @@ import type { Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  challengerAsWhite,
   createListeningTestApp,
   makeFriends,
   registerUser,
@@ -56,13 +57,12 @@ describe('Friends, profiles, challenges and messages (e2e)', () => {
         opponentUsername: black.username,
         initialSeconds: 300,
         incrementSeconds: 0,
-        color: 'white',
         ...options,
       })
       .expect(201);
-    const accepted = await as(black)
-      .post(`/challenges/${challenge.body.id}/accept`)
-      .expect(201);
+    const accepted = await challengerAsWhite(() =>
+      as(black).post(`/challenges/${challenge.body.id}/accept`).expect(201),
+    );
     return accepted.body.id;
   }
 

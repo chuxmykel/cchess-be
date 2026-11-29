@@ -89,7 +89,7 @@ export class CreateSeekDto implements SeekRequest {
     enum: SEEK_COLORS,
     default: 'random',
     description:
-      'The color to play; pairs only with a seek that wants the other one, or minds not',
+      'The color to play - random in a rated game; pairs only with a seek that wants the other one, or minds not',
   })
   @IsOptional()
   @IsIn(SEEK_COLORS)

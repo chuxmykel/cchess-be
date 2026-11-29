@@ -49,18 +49,7 @@ jobs:
 
       - run: npm ci
 
-      # The app runs its migrations from dist/ on boot.
+      # The e2e setup migrates the database from dist/ (vitest.global-setup.e2e.ts).
       - run: npm run build
-
-      # Before any spec: the integration specs don't boot the app, so
-      # nothing else would build the schema if one of them ran first.
-      - name: Apply migrations
-        env:
-          DB_HOST: ${{ env.TEST_DB_HOST }}
-          DB_PORT: ${{ env.TEST_DB_PORT }}
-          DB_USERNAME: ${{ env.TEST_DB_USERNAME }}
-          DB_PASSWORD: ${{ env.TEST_DB_PASSWORD }}
-          DB_NAME: ${{ env.TEST_DB_NAME }}
-        run: node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
 
       - run: npm run test:e2e

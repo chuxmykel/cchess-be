@@ -8,6 +8,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['test/**/*.e2e-spec.ts'],
+    globalSetup: './vitest.global-setup.e2e.ts',
     env: {
       DB_HOST: requireEnvFileValue('TEST_DB_HOST'),
       DB_PORT: requireEnvFileValue('TEST_DB_PORT'),
