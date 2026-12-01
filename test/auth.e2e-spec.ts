@@ -63,6 +63,24 @@ describe('Auth (e2e)', () => {
       .expect(401);
   });
 
+  it('lets only one of several refreshes sent at once use the token', async () => {
+    const guest = await request(app.getHttpServer())
+      .post('/auth/guest')
+      .expect(200);
+
+    const refreshes = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        request(app.getHttpServer())
+          .post('/auth/refresh')
+          .send({ refreshToken: guest.body.refreshToken }),
+      ),
+    );
+
+    const statuses = refreshes.map((response) => response.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(9);
+  });
+
   it('rejects duplicate usernames and wrong passwords', async () => {
     await request(app.getHttpServer())
       .post('/auth/register')

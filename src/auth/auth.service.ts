@@ -123,8 +123,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    stored.revoked = true;
-    await this.refreshTokens.save(stored);
+    // Conditional, so two refreshes racing can't both use it.
+    const claimed = await this.refreshTokens.update(
+      { id: stored.id, revoked: false },
+      { revoked: true },
+    );
+    if (!claimed.affected) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
 
     const user = await this.usersService.findActiveById(stored.userId);
     if (!user) throw new UnauthorizedException('This account is not available');
