@@ -95,15 +95,13 @@ export class RematchService {
     );
     if (!affected) throw new ConflictException('Rematch already started');
 
-    const rematch = await this.gamesService.createGame(
+    return this.gamesService.createGame(
       game.black,
       game.white,
       tc,
       game.rated,
       seriesForRematchOf(game),
     );
-    await this.games.update(game.id, { rematchGameId: rematch.id });
-    return rematch;
   }
 
   private async finishedGameOrThrow(gameId: string): Promise<Game> {

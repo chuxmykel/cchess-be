@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import request from 'supertest';
 import type { Socket } from 'socket.io-client';
+import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -11,6 +13,8 @@ import {
   type RegisteredUser,
 } from './utils/app.js';
 import { connect, waitForEvent } from './utils/socket.js';
+import { DOMAIN_EVENTS } from '../src/common/events.js';
+import { Game } from '../src/games/entities/game.entity.js';
 
 describe('Friends, profiles, challenges and messages (e2e)', () => {
   let app: INestApplication;
@@ -1050,6 +1054,36 @@ describe('Friends, profiles, challenges and messages (e2e)', () => {
       await as(uma).post(`/games/${rematch.id}/abort`).expect(200);
       const again = await as(uma).get(`/games/${rematch.id}`).expect(200);
       expect(again.body.series).toEqual({ white: 0, black: 1 });
+    });
+
+    it('is linked from the game it follows by the time it is announced', async () => {
+      const abe = await registerUser(app, 'abe_social');
+      const bea = await registerUser(app, 'bea_social');
+      const abeSocket = await connectAs(abe);
+      const beaSocket = await connectAs(bea);
+      const first = await playAndResign(abe, bea);
+      const offered = waitForEvent(beaSocket, 'game:rematchOffered');
+      abeSocket.emit('game:rematchOffer', { gameId: first });
+      await offered;
+
+      // Read from inside the announcement, ahead of anything after it.
+      const games = app.get(DataSource).getRepository(Game);
+      const announced = new Promise<[string, Game]>((resolve, reject) => {
+        app
+          .get(EventEmitter2)
+          .once(DOMAIN_EVENTS.GAME_CREATED, ({ game }: { game: Game }) => {
+            games
+              .findOneByOrFail({ id: first })
+              .then((old) => resolve([game.id, old]), reject);
+          });
+      });
+      beaSocket.emit('game:rematchOffer', { gameId: first });
+
+      const [rematchId, old] = await announced;
+      expect(old).toMatchObject({
+        rematchGameId: rematchId,
+        rematchOfferedBy: null,
+      });
     });
 
     it('lets either player decline or withdraw an offer', async () => {
