@@ -3,7 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import request from 'supertest';
 import type { Socket } from 'socket.io-client';
 import { DataSource } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   challengerAsWhite,
@@ -15,6 +15,8 @@ import {
 import { connect, waitForEvent } from './utils/socket.js';
 import { DOMAIN_EVENTS } from '../src/common/events.js';
 import { Game } from '../src/games/entities/game.entity.js';
+import { GamesService } from '../src/games/games.service.js';
+import { UsersService } from '../src/users/users.service.js';
 
 describe('Friends, profiles, challenges and messages (e2e)', () => {
   let app: INestApplication;
@@ -933,6 +935,65 @@ describe('Friends, profiles, challenges and messages (e2e)', () => {
       const over = waitForEvent<{ status: string }>(watcher, 'game:over');
       await as(amy).post(`/games/${gameId}/abort`).expect(200);
       expect((await over).status).toBe('aborted');
+    });
+
+    it('misses no move played as the watching starts', async () => {
+      const max = await registerUser(app, 'max_social');
+      const nia = await registerUser(app, 'nia_social');
+      const oli = await registerUser(app, 'oli_social');
+      await makeFriends(app, max, nia);
+      const gameId = await startGame(max, nia);
+      const watcher = await connectAs(oli);
+      const games = app.get(GamesService);
+      const read = games.getGameWithMoves.bind(games);
+      vi.spyOn(games, 'getGameWithMoves').mockImplementationOnce(async (id) => {
+        const game = await read(id);
+        await games.applyMove(id, max.userId, 'e2', 'e4');
+        return game;
+      });
+
+      const state = waitForEvent(watcher, 'game:state');
+      const move = waitForEvent<{ move: { ply: number } }>(
+        watcher,
+        'game:move',
+      );
+      watcher.emit('game:watch', { gameId });
+
+      await state;
+      expect((await move).move.ply).toBe(1);
+    });
+
+    it('refuses to watch a game there is none of', async () => {
+      const pam = await registerUser(app, 'pam_social');
+      const watcher = await connectAs(pam);
+
+      const error = waitForEvent<{ message: string }>(watcher, 'game:error');
+      watcher.emit('game:watch', {
+        gameId: '00000000-0000-4000-8000-000000000000',
+      });
+      expect((await error).message).toBe('Game not found');
+    });
+
+    it("reads a game's position and moves as of the same moment", async () => {
+      const rae = await registerUser(app, 'rae_social');
+      const sol = await registerUser(app, 'sol_social');
+      await makeFriends(app, rae, sol);
+      const gameId = await startGame(rae, sol);
+      const users = app.get(UsersService);
+      const findUser = users.findByIdOrThrow.bind(users);
+      const spy = vi
+        .spyOn(users, 'findByIdOrThrow')
+        .mockImplementationOnce(async (id) => {
+          const user = await findUser(id);
+          await app.get(GamesService).applyMove(gameId, rae.userId, 'e2', 'e4');
+          return user;
+        });
+
+      const game = await app.get(GamesService).getGameWithMoves(gameId);
+
+      expect(spy).toHaveBeenCalled();
+      expect(game.turn).toBe('b');
+      expect(game.moves.map((move) => move.san)).toEqual(['e4']);
     });
 
     it('tells a follower when the player starts their next game, until unfollowed', async () => {

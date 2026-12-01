@@ -131,7 +131,9 @@ Any user can bookmark any game: `GET`, `PUT` and `DELETE
 
 `game:watch` lets anyone follow a game they aren't playing: it answers
 with `game:state` and then sends that socket the game's `game:move` and
-`game:over` pushes, without presence or abandonment bookkeeping.
+`game:over` pushes, without presence or abandonment bookkeeping. A move
+played as the watching starts can be pushed before that `game:state`, which
+may be without it; watching again answers with the state anew.
 `game:unwatch` stops them. To move on with a player to their next game,
 `user:follow` with their `userId`: that socket then gets
 `user:gameStarted` whenever a game of theirs starts, until
