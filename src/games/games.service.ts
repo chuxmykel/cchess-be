@@ -469,9 +469,9 @@ export class GamesService
       rematchGameId: null,
     });
     const saved = await this.games.save(game);
-    if (continued && !series) {
-      // Paired some other way, but a rematch all the same: the game it
-      // follows can't start another one.
+    if (continued) {
+      // However the two were paired, the game it follows can't start
+      // another rematch - and says so before this one is announced.
       await this.games.update(
         { id: continued.rematchOfId, rematchGameId: IsNull() },
         { rematchGameId: saved.id, rematchOfferedBy: null },

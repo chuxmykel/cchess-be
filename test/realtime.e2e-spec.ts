@@ -224,7 +224,10 @@ describe('Realtime gateway (e2e)', () => {
     whiteSocket.removeAllListeners('game:move');
 
     const whiteHeard: string[] = [];
-    whiteSocket.onAny((event: string) => whiteHeard.push(event));
+    // Only the game's events: a friend's status can arrive at any time.
+    whiteSocket.onAny((event: string) => {
+      if (event.startsWith('game:')) whiteHeard.push(event);
+    });
     blackSocket.emit('game:premove', { gameId, from: 'b8', to: 'c6' });
     // A round trip after it, so anything it sent white would be here first.
     await blackSocket.emitWithAck('ping', Date.now());
