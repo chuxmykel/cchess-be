@@ -18,6 +18,12 @@ export class PresenceService {
     this.server = server;
   }
 
+  /** The sockets connected to this worker - not the cluster's, so the
+   * workers' counts add up. For the metrics. */
+  localSocketCount(): number {
+    return this.server?.sockets.sockets.size ?? 0;
+  }
+
   async isOnline(userId: string): Promise<boolean> {
     return (await this.onlineUserIds([userId])).has(userId);
   }

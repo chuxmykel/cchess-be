@@ -154,6 +154,8 @@ More detail:
   opening explorer, friends, challenges and messages
 - [docs/performance.md](docs/performance.md): the move path's
   optimisations, load testing, horizontal scaling
+- [docs/observability.md](docs/observability.md): the traces and metrics
+  sent over OpenTelemetry, and turning them on
 - [CLAUDE.md](CLAUDE.md): the non-obvious things a change is likely to trip
   over
 

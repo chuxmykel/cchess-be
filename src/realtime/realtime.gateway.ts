@@ -2,6 +2,7 @@ import {
   HttpException,
   Logger,
   NotFoundException,
+  UseInterceptors,
   type BeforeApplicationShutdown,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -66,6 +67,7 @@ import type { SeekRequest } from '../matchmaking/seek-matching.js';
 import { UsersService } from '../users/users.service.js';
 import type { AuthenticatedUser } from '../auth/types.js';
 import { verifySocketToken } from './ws-auth.util.js';
+import { WsTracingInterceptor } from '../telemetry/ws-tracing.interceptor.js';
 
 /** Sockets watching a game they aren't playing in. */
 function watchRoom(gameId: string): string {
@@ -143,6 +145,8 @@ const PING_TIMEOUT_MS = 60_000;
   // guarantee.
   transports: ['websocket'],
 })
+// A trace span for each event handled (docs/observability.md).
+@UseInterceptors(WsTracingInterceptor)
 export class RealtimeGateway
   implements
     OnGatewayInit,

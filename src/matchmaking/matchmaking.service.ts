@@ -275,6 +275,12 @@ export class MatchmakingService {
     return userIds;
   }
 
+  /** The seeks waiting - this worker's alone, so 0 but on the matchmaker,
+   * and summed across the workers every one. For the metrics. */
+  waitingSeekCount(): number {
+    return this.seeksByUser.size;
+  }
+
   cancelSeek(userId: string): void {
     // Best-effort cleanup (seek cancellation, disconnect, etc.) - nothing
     // downstream awaits this, so a dropped/delayed forward just means a

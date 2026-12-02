@@ -77,6 +77,7 @@ import { ratingChangesFor } from './rating-changes.js';
 import { ConditionalMoveSet } from './entities/conditional-move-set.entity.js';
 import { Move } from './entities/move.entity.js';
 import { buildPgnText } from './pgn.util.js';
+import { moveDuration } from '../telemetry/metrics.js';
 import {
   type GameSeries,
   type SeriesCandidate,
@@ -273,7 +274,7 @@ export class GamesService
     to: string;
     promotion?: string;
   }) {
-    const { game, move } = await this.applyMove(
+    const { game, move } = await this.applyMoveRouted(
       payload.gameId,
       payload.userId,
       payload.from,
@@ -529,6 +530,19 @@ export class GamesService
     if (!game) throw new NotFoundException('Game not found');
     this.gameCache.set(gameId, game);
     return game;
+  }
+
+  /** The live games in progress this worker holds, by game type - daily
+   * ones aside. Only what's in memory: summed across the workers, it's
+   * every live game, since a game is held by its owner from its first
+   * move after a restart. For the metrics. */
+  liveGamesInMemory(): Map<GameType, number> {
+    const counts = new Map<GameType, number>();
+    for (const game of this.gameCache.values()) {
+      if (game.status !== 'active' || isDailyGame(game)) continue;
+      counts.set(game.gameType, (counts.get(game.gameType) ?? 0) + 1);
+    }
+    return counts;
   }
 
   /** Live games being played - a daily one isn't so much in play as
@@ -791,6 +805,29 @@ export class GamesService
   }
 
   async applyMove(
+    gameId: string,
+    userId: string,
+    from: string,
+    to: string,
+    promotion?: string,
+  ): Promise<{ game: Game; move: Move }> {
+    const started = performance.now();
+    const applied = await this.applyMoveRouted(
+      gameId,
+      userId,
+      from,
+      to,
+      promotion,
+    );
+    moveDuration.record((performance.now() - started) / 1000, {
+      'cchess.game_type': applied.game.gameType,
+    });
+    return applied;
+  }
+
+  /** applyMove, untimed: what another worker's forwarded move runs here,
+   * so the move is timed once - on the worker it was asked of. */
+  private applyMoveRouted(
     gameId: string,
     userId: string,
     from: string,

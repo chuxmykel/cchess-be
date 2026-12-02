@@ -29,5 +29,7 @@ COPY --chown=node:node package.json ./
 USER node
 EXPOSE 3000
 # Exec form, so SIGTERM reaches Node and the shutdown hooks drain the games
-# under way before the database closes.
-CMD ["node", "dist/main.js"]
+# under way before the database closes. instrument.js starts OpenTelemetry
+# before the app, when OTEL_EXPORTER_OTLP_ENDPOINT is set, and does nothing
+# otherwise (docs/observability.md).
+CMD ["node", "--import", "./dist/telemetry/instrument.js", "dist/main.js"]
