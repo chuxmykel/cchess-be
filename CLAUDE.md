@@ -119,7 +119,8 @@ takes a list). It's read from the environment in `main.ts`, since the
 logger is given before `ConfigService` exists. Routine passes (the
 sweepers' every-minute checks) log at `debug`, and a line per item of a
 long job (each explorer position fetched) at `verbose`. The cluster
-primary writes with `console`, unaffected.
+primary writes with `console`, unaffected. `LOG_FORMAT=json` makes the
+logger write a JSON object a line, uncoloured, for a log store to read.
 
 There's no `lint:fix` - oxlint's type-aware mode here is check-only; fix
 flagged issues by hand.

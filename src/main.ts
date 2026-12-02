@@ -1,7 +1,7 @@
 import cluster from 'node:cluster';
 
 import type { INestApplication } from '@nestjs/common';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -58,8 +58,11 @@ async function bootstrap() {
   // to be given before the app exists. dotenv has already loaded .env by
   // now (cluster.util.ts, reached through AppModule's imports).
   const logLevel = process.env.LOG_LEVEL?.trim().toLowerCase();
+  // LOG_FORMAT=json: a JSON object a line, uncoloured - for a log store
+  // (cchess-infra's Loki) to read each line's level and context.
+  const json = process.env.LOG_FORMAT?.trim().toLowerCase() === 'json';
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: logLevelsFrom(logLevel),
+    logger: new ConsoleLogger({ logLevels: logLevelsFrom(logLevel), json }),
   });
   // Behind a proxy (Caddy, in production), which addresses to believe in
   // X-Forwarded-For - Express's own setting, e.g. "loopback, uniquelocal"

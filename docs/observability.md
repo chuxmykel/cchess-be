@@ -6,7 +6,8 @@ The server reports traces and metrics with
 [cchess-infra](https://github.com/chuxmykel/cchess-infra)'s Alloy, which
 passes them on to Prometheus (metrics) and Tempo (traces), with Grafana to
 look at them. Logs aren't sent this way: they stay on stdout, where Docker
-keeps them and Alloy reads them for Loki.
+keeps them and Alloy reads them for Loki - as JSON with `LOG_FORMAT=json`,
+so Loki can read each line's level and context.
 
 ## Turning it on
 
