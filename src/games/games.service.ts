@@ -628,15 +628,19 @@ export class GamesService
   private async getGameWithMovesLocal(gameId: string): Promise<Game> {
     // An active game this worker owns: the cache (not the DB) is
     // authoritative, same reasoning as getGameOrThrow.
-    const cachedMoves = this.movesCache.get(gameId);
     const cachedGame = this.gameCache.get(gameId);
-    if (cachedGame && cachedMoves) {
+    if (cachedGame && this.movesCache.has(gameId)) {
       const [white, black] = await Promise.all([
         this.usersService.findByIdOrThrow(cachedGame.whiteId),
         this.usersService.findByIdOrThrow(cachedGame.blackId),
       ]);
-      // eslint-disable-next-line typescript/no-misused-spread -- deliberate: a plain DTO-shaped copy, same reasoning as cluster-wire.ts's toWireGame.
-      return { ...cachedGame, white, black, moves: cachedMoves };
+      // Only now, with nothing left to wait for, so that a move played in
+      // the meantime is in both the game and its moves, or in neither.
+      const cachedMoves = this.movesCache.get(gameId);
+      if (cachedMoves) {
+        // eslint-disable-next-line typescript/no-misused-spread -- deliberate: a plain DTO-shaped copy, same reasoning as cluster-wire.ts's toWireGame.
+        return { ...cachedGame, white, black, moves: cachedMoves };
+      }
     }
     const game = await this.games.findOne({
       where: { id: gameId },

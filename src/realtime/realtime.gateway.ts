@@ -401,9 +401,17 @@ export class RealtimeGateway
       WS_EVENTS.GAME_WATCH,
       payload.gameId,
       async () => {
-        const game = await this.gamesService.getGameWithMoves(payload.gameId);
-        await socket.join(watchRoom(payload.gameId));
-        socket.emit(WS_EVENTS.GAME_STATE, toGameStateDto(game));
+        const room = watchRoom(payload.gameId);
+        const wasWatching = socket.rooms.has(room);
+        // Before the game's read, so that a move played in between is pushed.
+        await socket.join(room);
+        try {
+          const game = await this.gamesService.getGameWithMoves(payload.gameId);
+          socket.emit(WS_EVENTS.GAME_STATE, toGameStateDto(game));
+        } catch (error) {
+          if (!wasWatching) await socket.leave(room);
+          throw error;
+        }
       },
     );
   }
