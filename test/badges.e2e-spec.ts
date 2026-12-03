@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { BadgesService } from '../src/badges/badges.service.js';
+import { UserBadge } from '../src/badges/entities/user-badge.entity.js';
 import { Game } from '../src/games/entities/game.entity.js';
 import { Rating } from '../src/users/entities/rating.entity.js';
 import {
@@ -242,5 +243,49 @@ describe('Badges (e2e)', () => {
     expect(await ratingLines()).toEqual([['blitz', 1700, certain]]);
     await award(1690, 30, 30);
     expect(await ratingLines()).toHaveLength(1);
+  });
+
+  it('awards a guest nothing, and their opponent as usual', async () => {
+    const guest = await request(app.getHttpServer())
+      .post('/auth/guest')
+      .expect(200);
+    const guestId = guest.body.user.id as string;
+    const games = app.get(DataSource).getRepository(Game);
+    // Both players' 10th game: a milestone for each, were the guest an
+    // account.
+    const saved = await games.save(
+      Array.from(
+        { length: 10 },
+        (_, minute) =>
+          ({
+            whiteId: guestId,
+            blackId: ivan.userId,
+            initialSeconds: 180,
+            incrementSeconds: 0,
+            gameType: 'blitz',
+            rated: false,
+            status: 'completed',
+            result: 'draw',
+            resultReason: 'draw-agreement',
+            fen: 'start',
+            pgn: '',
+            whiteTimeRemainingMs: 0,
+            blackTimeRemainingMs: 0,
+            turn: 'w',
+            endedAt: new Date(Date.UTC(2026, 9, 1, 0, minute)),
+          }) as Partial<Game>,
+      ),
+    );
+    await app.get(BadgesService).awardForGame(saved[9].id as string);
+
+    expect((await badgesOf(ivan)).map((b) => [b.kind, b.value])).toEqual([
+      ['gamesPlayed', 10],
+    ]);
+    expect(
+      await app
+        .get(DataSource)
+        .getRepository(UserBadge)
+        .countBy({ userId: guestId }),
+    ).toBe(0);
   });
 });
