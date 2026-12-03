@@ -222,12 +222,15 @@ export class BadgesService implements OnModuleDestroy {
   }
 
   // Keeps the badges not had already, and tells each player of theirs.
+  // Guests earn none: badges are an account's, kept on its profile.
   private async award(badges: NewBadge[]): Promise<void> {
-    if (badges.length === 0) return;
+    const accounts = await this.accounts(badges.map((b) => b.userId));
+    const earned = badges.filter((b) => accounts.has(b.userId));
+    if (earned.length === 0) return;
     const result = await this.badges
       .createQueryBuilder()
       .insert()
-      .values(badges)
+      .values(earned)
       .orIgnore()
       .returning('id')
       .execute();
@@ -245,6 +248,16 @@ export class BadgesService implements OnModuleDestroy {
         badges: earned,
       } satisfies BadgesAwardedEvent);
     }
+  }
+
+  // Of these users, the ones with an account - not guests.
+  private async accounts(userIds: string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const users = await this.users.find({
+      select: { id: true },
+      where: { id: In([...new Set(userIds)]), isGuest: false },
+    });
+    return new Set(users.map((u) => u.id));
   }
 
   // Each with its game.
