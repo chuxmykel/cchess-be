@@ -74,11 +74,11 @@ player's `GET /users/:username/games`) carry `accuracy` and
 
 Why the device: Stockfish takes a CPU core flat out for 40-80s a game, and
 the server has one core to share with every live game's clocks and moves -
-on the $4 droplet, about 200 MB of memory to spare too (see cchess-infra's
-hosting report). A review is client-computed, so the server can't vouch
-for it; it's informational only and never touches ratings. If server-side
-review is ever wanted, it belongs on a separate worker, with the same
-endpoints.
+on a 1 vCPU, 512 MiB VM, about 200 MB of memory to spare too (see
+cchess-infra's hosting report). A review is client-computed, so the server
+can't vouch for it; it's informational only and never touches ratings. If
+server-side review is ever wanted, it belongs on a separate worker, with
+the same endpoints.
 
 ### Digests and patterns
 
