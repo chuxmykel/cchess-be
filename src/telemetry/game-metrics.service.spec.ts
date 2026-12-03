@@ -27,6 +27,11 @@ async function points(name: string) {
   }));
 }
 
+/** Those a game has counted - not the ones still at 0. */
+async function counted(name: string) {
+  return (await points(name)).filter((p) => p.value !== 0);
+}
+
 function game(fields: Partial<Game>): Game {
   return {
     gameType: 'blitz',
@@ -56,6 +61,7 @@ describe('GameMetricsService', () => {
       { waitingSeekCount: () => 3 } as never,
       { localSocketCount: () => 7 } as never,
     );
+    service.onModuleInit();
   });
 
   afterAll(async () => {
@@ -64,10 +70,33 @@ describe('GameMetricsService', () => {
     metrics.disable();
   });
 
+  it('starts every count at 0, so the first game of each kind counts', async () => {
+    const started = await points('cchess.games.started');
+    const ended = await points('cchess.games.ended');
+    const moves = await points('cchess.moves');
+
+    // 5 game types, rated or casual; and 10 endings for each of those.
+    expect(started).toHaveLength(10);
+    expect(ended).toHaveLength(100);
+    expect(moves).toHaveLength(5);
+    expect([...started, ...ended, ...moves].every((p) => p.value === 0)).toBe(
+      true,
+    );
+    expect(ended).toContainEqual({
+      attributes: {
+        'cchess.game_type': 'daily',
+        'cchess.rated': false,
+        'cchess.status': 'aborted',
+        'cchess.result_reason': 'abort',
+      },
+      value: 0,
+    });
+  });
+
   it('counts games started, by game type and rated', async () => {
     service.onGameCreated({ game: game({ gameType: 'bullet', rated: false }) });
 
-    expect(await points('cchess.games.started')).toEqual([
+    expect(await counted('cchess.games.started')).toEqual([
       {
         attributes: { 'cchess.game_type': 'bullet', 'cchess.rated': false },
         value: 1,
@@ -79,7 +108,7 @@ describe('GameMetricsService', () => {
     service.onGameMove({ game: game({ gameType: 'rapid' }) });
     service.onGameMove({ game: game({ gameType: 'rapid' }) });
 
-    expect(await points('cchess.moves')).toEqual([
+    expect(await counted('cchess.moves')).toEqual([
       { attributes: { 'cchess.game_type': 'rapid' }, value: 2 },
     ]);
   });
@@ -88,9 +117,11 @@ describe('GameMetricsService', () => {
     service.onGameEnded({
       game: game({ status: 'completed', resultReason: 'checkmate' }),
     });
-    service.onGameEnded({ game: game({ status: 'aborted' }) });
+    service.onGameEnded({
+      game: game({ status: 'aborted', resultReason: 'abort' }),
+    });
 
-    expect(await points('cchess.games.ended')).toEqual([
+    expect(await counted('cchess.games.ended')).toEqual([
       {
         attributes: {
           'cchess.game_type': 'blitz',
@@ -105,7 +136,7 @@ describe('GameMetricsService', () => {
           'cchess.game_type': 'blitz',
           'cchess.rated': true,
           'cchess.status': 'aborted',
-          'cchess.result_reason': 'none',
+          'cchess.result_reason': 'abort',
         },
         value: 1,
       },
