@@ -119,7 +119,8 @@ takes a list). It's read from the environment in `main.ts`, since the
 logger is given before `ConfigService` exists. Routine passes (the
 sweepers' every-minute checks) log at `debug`, and a line per item of a
 long job (each explorer position fetched) at `verbose`. The cluster
-primary writes with `console`, unaffected.
+primary writes with `console`, unaffected. `LOG_FORMAT=json` makes the
+logger write a JSON object a line, uncoloured, for a log store to read.
 
 There's no `lint:fix` - oxlint's type-aware mode here is check-only; fix
 flagged issues by hand.
@@ -185,6 +186,15 @@ access 'X' before initialization` at runtime for any circular entity
   parts of a single dotted name, so `@OnEvent([a, b])` listens for `a.b`
   and never fires - that silently broke the challenge decline/cancel pushes
   until it was caught. Stack one decorator per event on the handler instead.
+- **Telemetry is OpenTelemetry, off unless `OTEL_EXPORTER_OTLP_ENDPOINT`
+  is set** (docs/observability.md). `src/telemetry/instrument.ts` starts
+  the SDK before the app (`node --import`, so its instrumentations are in
+  place before express, pg and socket.io are imported); the app's own
+  metrics are in `src/telemetry/metrics.ts`, taken from the API's global
+  meter as that module is imported - a no-op when the SDK isn't running.
+  A per-worker gauge reads only what that worker holds, so the workers'
+  values add up; anything a forwarded cluster request runs again on the
+  owner (as `applyMove` does) must be measured on one side only.
 - **"Is this user online?" goes through `PresenceService`**
   (`src/presence/`, a global module the gateway hands its server to on
   init), not the gateway itself - so friends and profiles can ask without a

@@ -27,6 +27,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
 import { PuzzlesModule } from './puzzles/puzzles.module.js';
 import { BadgesModule } from './badges/badges.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { TelemetryModule } from './telemetry/telemetry.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WebModule } from './web/web.module.js';
 
@@ -56,6 +57,7 @@ import { WebModule } from './web/web.module.js';
     ReportsModule,
     PuzzlesModule,
     BadgesModule,
+    TelemetryModule,
     WebModule,
   ],
   controllers: [AppController],
