@@ -5,7 +5,7 @@
 // sampling or server log capture either - purely the client-side load
 // generator against a given BASE_URL. Not part of the test suite:
 //
-//   BASE_URL=http://192.168.1.183:4900 node scripts/load-test/load-test-remote.mjs 500
+//   BASE_URL=http://<server>:4900 node scripts/load-test/load-test-remote.mjs 500
 //
 // Shared simulation logic lives in load-test-lib.mjs, reused by
 // load-test.mjs (which spawns and owns its own server process).
