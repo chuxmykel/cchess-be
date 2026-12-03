@@ -1,4 +1,8 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { ClusterBus } from '../cluster/cluster-bus.js';
@@ -36,6 +40,7 @@ export interface MaintenanceChangedEvent {
  */
 @Injectable()
 export class MaintenanceService {
+  private readonly logger = new Logger(MaintenanceService.name);
   private startsAt: Date | null = null;
 
   constructor(
@@ -91,8 +96,14 @@ export class MaintenanceService {
           ),
       );
     }
-    // Once, from this worker: the gateway pushes it to every socket.
+    // Once, from this worker: the gateway pushes it to every socket - and
+    // the log, which monitoring marks on its graphs.
     if (changed) {
+      this.logger.log(
+        startsAt
+          ? `Maintenance announced, to begin at ${startsAt.toISOString()}`
+          : 'Maintenance ended',
+      );
       this.events.emit(DOMAIN_EVENTS.MAINTENANCE_CHANGED, {
         startsAt,
       } satisfies MaintenanceChangedEvent);

@@ -11,6 +11,7 @@ import { LessThan, Repository } from 'typeorm';
 
 import { SlidingWindowLimiter } from '../common/sliding-window-limiter.js';
 import type { AppConfig } from '../config/configuration.js';
+import { accountsCreated, guestsCreated } from '../telemetry/metrics.js';
 import { toMeDto } from '../users/dto/profile.dto.js';
 import type { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -72,6 +73,7 @@ export class AuthService {
       email: params.email,
       passwordHash,
     });
+    accountsCreated.add(1);
     await this.accountEmail.sendVerificationAfterSignUp(user);
     return this.issueSession(user);
   }
@@ -109,6 +111,7 @@ export class AuthService {
   async loginAsGuest(ip = ''): Promise<AuthResponseDto> {
     if (this.limited) this.guestsPerIp.recordOrThrow(ip);
     const user = await this.usersService.createGuestUser();
+    guestsCreated.add(1);
     return this.issueSession(user);
   }
 

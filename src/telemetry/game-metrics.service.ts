@@ -14,7 +14,14 @@ import { GamesService } from '../games/games.service.js';
 import { MatchmakingService } from '../matchmaking/matchmaking.service.js';
 import { PresenceService } from '../presence/presence.service.js';
 import { GAME_TYPES } from '../users/users.service.js';
-import { gamesEnded, gamesStarted, meter, movesPlayed } from './metrics.js';
+import {
+  accountsCreated,
+  gamesEnded,
+  gamesStarted,
+  guestsCreated,
+  meter,
+  movesPlayed,
+} from './metrics.js';
 
 /** Each way a game ends, with the status it ends in - every one, so a new
  * reason has to be added here. */
@@ -80,6 +87,8 @@ export class GameMetricsService implements OnModuleInit, OnModuleDestroy {
   // and ending: a series that first appears at 1 has no 0 before it, and
   // Prometheus's increase() and rate() would never count that first game.
   onModuleInit(): void {
+    accountsCreated.add(0);
+    guestsCreated.add(0);
     for (const gameType of GAME_TYPES) {
       movesPlayed.add(0, { 'cchess.game_type': gameType });
       for (const rated of [true, false]) {
