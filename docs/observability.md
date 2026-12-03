@@ -65,15 +65,18 @@ request or a received event stays, in that one's trace.
 **The app's own** (`src/telemetry/`), every one with `cchess.game_type`
 (`bullet`, `blitz`, `rapid`, `classical`, `daily`) where it fits:
 
-| Metric                     | Type          | What it is                                                                                                                            |
-| -------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `cchess.games.started`     | counter       | Games created, also by `cchess.rated`                                                                                                 |
-| `cchess.games.ended`       | counter       | Games over, also by `cchess.rated`, `cchess.status` (`completed`, `aborted`) and `cchess.result_reason` (`checkmate`, `timeout`, ...) |
-| `cchess.moves`             | counter       | Moves played                                                                                                                          |
-| `cchess.move.duration`     | histogram (s) | How long the server takes over a move, from its being asked for to its being applied, waiting for the game's lock included            |
-| `cchess.games.live`        | gauge         | Live games in progress, not daily ones                                                                                                |
-| `cchess.sockets.connected` | gauge         | Signed-in sockets                                                                                                                     |
-| `cchess.seeks.waiting`     | gauge         | Seeks waiting for an opponent                                                                                                         |
+| Metric                     | Type          | What it is                                                                                                                                                      |
+| -------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cchess.games.started`     | counter       | Games created, also by `cchess.rated`                                                                                                                           |
+| `cchess.games.ended`       | counter       | Games over, also by `cchess.rated`, `cchess.status` (`completed`, `aborted`) and `cchess.result_reason` (`checkmate`, `timeout`, ...)                           |
+| `cchess.moves`             | counter       | Moves played                                                                                                                                                    |
+| `cchess.move.duration`     | histogram (s) | How long the server takes over a move, from its being asked for to its being applied, waiting for the game's lock included                                      |
+| `cchess.games.live`        | gauge         | Live games in progress, not daily ones                                                                                                                          |
+| `cchess.sockets.connected` | gauge         | Signed-in sockets                                                                                                                                               |
+| `cchess.seeks.waiting`     | gauge         | Seeks waiting for an opponent                                                                                                                                   |
+| `cchess.accounts.created`  | counter       | Accounts signed up                                                                                                                                              |
+| `cchess.guests.created`    | counter       | Guests started                                                                                                                                                  |
+| `cchess.players.active`    | gauge         | Players seen (signed in or connected) within `cchess.period` (`1d`, `7d`, `30d`), by `cchess.guest`; bots left out. Read off the database at most once a minute |
 
 Prometheus renames them its own way: dots become underscores, a counter
 gains `_total`, and a unit is added - `cchess_moves_total`,
@@ -84,7 +87,17 @@ gains `_total`, and a unit is added - `cchess_moves_total`,
 metric above is the worker's own share, so a sum across instances is the
 server's: the gauges read only what the worker holds (its games, its
 sockets, and the seek queue on the matchmaker), and a move forwarded to the
-worker owning its game is timed once, on the worker it was asked of.
+worker owning its game is timed once, on the worker it was asked of. `cchess.players.active` is the exception, read off the database:
+worker 0 alone reports it.
+
+Every counter starts at 0 for each combination of its attributes when the
+api starts (`GameMetricsService.onModuleInit`): a series that first
+appears at 1 has no 0 before it, and Prometheus's `rate()` and `increase()`
+would never count its first game.
+
+The api also logs `Nest application successfully started` on every start
+and `Maintenance announced, ...` / `Maintenance ended` - cchess-infra's
+dashboards mark them on their graphs.
 
 ## Adding a metric
 

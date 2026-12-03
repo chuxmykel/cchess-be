@@ -25,6 +25,14 @@ export const movesPlayed = meter.createCounter('cchess.moves', {
   description: 'Moves played, by game type.',
 });
 
+export const accountsCreated = meter.createCounter('cchess.accounts.created', {
+  description: 'Accounts signed up.',
+});
+
+export const guestsCreated = meter.createCounter('cchess.guests.created', {
+  description: 'Guests started: a player trying the app without an account.',
+});
+
 export const moveDuration = meter.createHistogram('cchess.move.duration', {
   description:
     'How long the server takes over a move: from asking for it to its being applied, waiting for the game included.',
