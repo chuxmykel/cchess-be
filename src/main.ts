@@ -10,6 +10,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { setupClusterRedisAdapter } from './cluster/cluster-io-adapter.js';
 import { CLUSTERING_ENABLED, CLUSTER_WORKERS } from './cluster/cluster.util.js';
+import { outlastProxyKeepAlive } from './common/keep-alive.js';
 import {
   DEFAULT_LOG_LEVEL,
   isLogLevel,
@@ -87,6 +88,9 @@ async function bootstrap() {
   const swagger = configService.get('swagger', { infer: true });
   if (swagger) setupSwagger(app);
 
+  // Behind Caddy, which reuses idle connections longer than Node keeps
+  // them: see keep-alive.ts.
+  outlastProxyKeepAlive(app.getHttpServer());
   const port = configService.get('port', { infer: true });
   await app.listen(port);
   logger.log(
